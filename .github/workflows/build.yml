@@ -1,11 +1,7 @@
-
-name: Build Cwallet Sniper V9.4
+name: Build Cwallet Sniper V9.5
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
 
 permissions:
   contents: read
@@ -15,56 +11,45 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract V9.4 ZIP
-        shell: bash
+      - name: Find and extract source ZIP
         run: |
-          ZIP=$(find . -maxdepth 1 -type f -name 'CwalletSniper_V9.4*.zip' -print -quit)
-
+          ZIP=$(find . -maxdepth 1 -type f -iname 'CwalletSniper_V9.5*.zip' -print -quit)
           if [ -z "$ZIP" ]; then
-            echo "V9.4 ZIP file not found!"
+            echo "ERROR: V9.5 source ZIP not found"
             exit 1
           fi
+          mkdir source
+          unzip -q "$ZIP" -d source
+          echo "Source extracted: $ZIP"
 
-          mkdir -p extracted
-          unzip -q "$ZIP" -d extracted
-
-          PROJECT=$(find extracted -name settings.gradle -type f -print -quit)
-
-          if [ -z "$PROJECT" ]; then
-            echo "settings.gradle not found!"
-            exit 1
-          fi
-
-          echo "PROJECT_DIR=$(dirname "$PROJECT")" >> "$GITHUB_ENV"
-
-      - name: Setup Java
-        uses: actions/setup-java@v5
+      - name: Set up Java
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK
+      - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
 
-      - name: Setup Gradle
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
       - name: Build APK
+        working-directory: source
         run: |
-          gradle --no-daemon --stacktrace \
-            -p "$PROJECT_DIR" \
-            :app:assembleDebug
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: CwalletSniper-V9.4-APK
-          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
+          name: Cwallet-Sniper-V9.5-APK
+          path: source/**/build/outputs/apk/debug/*.apk
           if-no-files-found: error
